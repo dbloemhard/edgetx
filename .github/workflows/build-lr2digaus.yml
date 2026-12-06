@@ -1,0 +1,55 @@
+name: Build LR2DIGAUS firmware
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-lr2digaus
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build LR2DIGAUS firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/edgetx/edgetx-dev:latest
+      volumes:
+        - ${{ github.workspace }}:/src
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Fetch build dependencies
+        uses: ./.github/actions/fetch_deps
+
+      - name: Configure and build firmware
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          cmake -S . -B build-lr2digaus -Wno-dev \
+            -DPCB=X7 \
+            -DPCBREV=LR2DIGAUS \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-lr2digaus --target firmware-size --parallel
+          test -f build-lr2digaus/arm-none-eabi/firmware.bin
+          mkdir -p artifact
+          cp build-lr2digaus/arm-none-eabi/firmware.bin \
+            "artifact/lr2digaus-${GITHUB_SHA::7}.bin"
+          ls -lh artifact/
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: lr2digaus-firmware
+          path: artifact/*.bin
+          retention-days: 30
+          if-no-files-found: error
