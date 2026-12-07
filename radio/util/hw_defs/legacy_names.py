@@ -781,6 +781,7 @@ LEGACY_NAMES = [
     {
         "targets": {
             "commando8",
+            "lr2digaus",
             "lr3pro",
             "nv14", "el18",
             "t8", "t12",
